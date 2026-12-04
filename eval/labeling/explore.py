@@ -161,6 +161,28 @@ def main():
         fifths = [bi[k * len(bi) // 5:(k + 1) * len(bi) // 5] for k in range(5)]
         emit(f"| {b} | " + " | ".join(f"{statistics.mean(z['T'][i] for i in f):+.2f}" for f in fifths) + " |")
 
+    # 6. the valence models: agreement, and the book order with mean vs p10
+    vmodels = ["pert", "litbert_base", "litbert_large", "fiction_seq"]
+    vagg = {}
+    for m in vmodels:
+        by = load(m) if m != "pert" else pert
+        rows = [r for i in ids for r in by[i]]
+        cuts = ag.pooled_cuts(rows, "V")
+        vagg[m] = {a: {i: ag.aggregate(by[i], "V", cuts)[a] for i in ids} for a in ("mean", "p10")}
+    for a in ("mean", "p10"):
+        emit(f"\n## Agreement between the valence models (Spearman, segment {a})\n")
+        emit("| | " + " | ".join(vmodels) + " |")
+        emit("|---|" + "---|" * len(vmodels))
+        for x in vmodels:
+            emit(f"| {x} | " + " | ".join(f"{mt.spearman([vagg[x][a][i] for i in ids], [vagg[y][a][i] for i in ids]):+.2f}"
+                                         for y in vmodels) + " |")
+    emit("\n## Book order by valence: mean vs p10 (mean z-score per book, most positive first)\n")
+    for m in ("pert", "litbert_base"):
+        for a in ("mean", "p10"):
+            zz = dict(zip(ids, zscores([vagg[m][a][i] for i in ids])))
+            prof = {b: statistics.mean(zz[i] for i in ids if segs[i]["book"] == b) for b in books}
+            emit(f"- {m}, {a}: " + ", ".join(f"{b} {v:+.2f}" for b, v in sorted(prof.items(), key=lambda x: -x[1])))
+
     with open(os.path.join(SCORES, "explore.md"), "w") as f:
         f.write("\n".join(out_lines) + "\n")
 
