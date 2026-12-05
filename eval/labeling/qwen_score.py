@@ -25,6 +25,8 @@ Usage (standard library only; from this directory):
   nohup python3 qwen_score.py --select gold > qwen_score.log 2>&1 &
   python3 qwen_score.py --select gold --limit 3          # quick check first
   options: --select gold|evaltest|train|all  --name qwen3-4b  --server URL  --no-thinking (Qwen3-1.7B)
+           --segments FILE (default data/segments.jsonl)
+  the demo books (demo_segments.py): --segments data/demo_segments.jsonl --select all --name qwen3-4b-demo
 """
 import argparse
 import csv
@@ -230,13 +232,15 @@ def main():
     ap.add_argument("--no-thinking", action="store_true",
                     help="send enable_thinking: false (hybrid models such as Qwen3-1.7B)")
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--segments", default=SEGMENTS,
+                    help="the segment file (default: data/segments.jsonl; demo books: data/demo_segments.jsonl)")
     args = ap.parse_args()
     server = args.server.rstrip("/")
 
     def log(s):
         print(s, flush=True)
 
-    with open(SEGMENTS, encoding="utf-8") as f:
+    with open(args.segments, encoding="utf-8") as f:
         records = [json.loads(line) for line in f if line.strip()]
     os.makedirs(SCORES, exist_ok=True)
     out = os.path.join(SCORES, f"{args.name}.csv")
@@ -284,6 +288,7 @@ def main():
         with open(info_path, encoding="utf-8") as f:
             runs = json.load(f)
     runs.append({"model": model, "server": server, "prompt_version": PROMPT_VERSION,
+                 "segment_file": os.path.basename(args.segments),
                  "no_thinking": args.no_thinking, "select": args.select, "segments": len(times),
                  "failed": failed, "retries": retries,
                  "s_per_segment": round(sum(times) / len(times), 1) if times else None,
