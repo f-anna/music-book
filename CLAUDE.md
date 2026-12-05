@@ -8,7 +8,7 @@ Egyetemi projekt. Egy e-book olvasóhoz készülő funkció, amely az olvasott s
 - **Saját backend:** Rust, egyetlen Tauri v2 pluginként (`tauri-plugin-soundtrack`).
 - **Saját frontend:** TypeScript/React csomagok (reader adapter, később UI).
 - **EPUB (backend):** `rbook` (konténer: spine, manifest, TOC, metadata) + `scraper` (XHTML → szöveg). Indoklás a 2. mérföldkőnél.
-- **Hangulatelemzés:** lokális LLM, **Qwen3-4B-Instruct-2507** (Q4_K_M GGUF) a **llama.cpp** `llama-server`-ével, külön folyamatként, OpenAI-kompatibilis HTTP API-n és JSON-séma korlátozással. Indoklás a 3. mérföldkőnél és az [`eval/qwen3-llamacpp/RESULTS.md`](eval/qwen3-llamacpp/RESULTS.md)-ben.
+- **Hangulatelemzés:** lokális LLM, **Qwen3-4B-Instruct-2507** (Q4_K_M GGUF) a **llama.cpp** `llama-server`-ével, külön folyamatként, OpenAI-kompatibilis HTTP API-n és JSON-séma korlátozással. A fejlesztői környezet mellett az app gépén nem fér el (memória), ezért a könyveket **előre címkézzük**, az appon kívül (GPU-n, pl. Kaggle), és az app a cache-ből olvas (2026-12-05). Indoklás a 3. mérföldkőnél, az [`eval/qwen3-llamacpp/RESULTS.md`](eval/qwen3-llamacpp/RESULTS.md)-ben és az [`eval/labeling/RESULTS-QWEN.md`](eval/labeling/RESULTS-QWEN.md)-ben. A feladatspecifikus enkóderek (PERT + EmoLit) összehasonlítási alapként szerepelnek.
 - **Audio:** még nyitott kérdés: Rust oldalon `kira` crate, vagy frontendben Web Audio API / Tone.js.
 
 ## Jelenlegi állapot
@@ -37,14 +37,17 @@ Egyetemi projekt. Egy e-book olvasóhoz készülő funkció, amely az olvasott s
 - [x] **2. mérföldkő kész** (fő repó PR #2, `open-book`; fork PR #6): `open_book`/`close_book`, `epub.rs`, Locator → szegmens, bekötve és az appban kipróbálva.
 - [x] **EPUB crate döntés** (2. mérföldkő eleje): `rbook` a konténerhez, `scraper` a szöveghez; a spine-indexelés egyezése a Foliate-tel kipróbálva.
 - [x] **Elemző modell döntés** (3. mérföldkő eleje): a feladatspecifikus enkóder modellek elvetve ([`eval/model-selection/RESULTS.md`](eval/model-selection/RESULTS.md)), helyettük Qwen3-4B-Instruct-2507 + llama.cpp, négy prompt-iteráció után ([`eval/qwen3-llamacpp/RESULTS.md`](eval/qwen3-llamacpp/RESULTS.md)).
-- [ ] **Hangulatelemzés a pluginban** (ág: `mood-analysis`): a kód kész, a `cargo check` tiszta; az appban még nincs kipróbálva. Részletek a 3. mérföldkőnél.
+- [~] **Hangulatelemzés a pluginban** (`mood-analysis`, mergelve): `analysis/` (Qwen3-4B, llama.cpp), `store.rs` (SQLite cache), `worker.rs` (háttérszál); a `cargo check` tiszta, az appban részben kipróbálva (részletek a 3. mérföldkőnél). A modell a fejlesztői környezet mellett nem fér el a memóriában, és a laptop CPU-ján 1–3 perc szegmensenként, ezért a cache-ből olvasva használjuk, az előre címkézett könyvekkel (lásd lent, „Qwen3-4B a gold szegmenseken”). Hiányzik még: az előre készült címkék importja a cache-be. A Qwen3-1.7B gyorsabb, de a minősége nem elég ([`eval/qwen3-llamacpp/RESULTS.md`](eval/qwen3-llamacpp/RESULTS.md)).
+- [x] **Enkóder modellek újra megvizsgálva** (`literary-tone-eval`, mergelve a `labeling-dataset`-be; 2026-11-04–19): E1 hangvétel-osztályozó ([`eval/literary-tone/RESULTS-E1.md`](eval/literary-tone/RESULTS-E1.md), negatív), E2 zero-shot ([`RESULTS-E2.md`](eval/literary-tone/RESULTS-E2.md)), mondatszintű pontozás hat modellel ([`RESULTS-SENT.md`](eval/literary-tone/RESULTS-SENT.md)): a **PERT-EmoPair (V, A) + EmoLit (T, tagek)** páros használható LLM nélküli alapvonal (kb. 24 s / szegmens), leave-one-out kalibrációval (`calibrate_loo.py`).
+- [x] **Címkézett szegmens-adathalmaz** (`labeling-dataset`, 2026-11-25): eredetileg egy saját kis modell (MiniLM / ModernBERT) tanítóadatának készült; 2026-12-05 óta a **kiértékelés** alapja (Qwen vs. enkóderek, később kézi címkék), a saját modell tanítása a „Később” részbe került. A címkéket feladatspecifikus enkóderek (vagy kombinációjuk) adnák; a ChatGPT és a Claude **csak ellenőriz**, a kimenetük nem kerül tanítóadatba (felhasználási feltételek, lásd [`eval/labeling/LABELING_GUIDE.md`](eval/labeling/LABELING_GUIDE.md)). A közös segédkód (mondatokra bontás, PERT/EmoLit, összesítés, metrikák) az [`eval/common/`](eval/common/)-ban van, a `literary-tone` kísérlet másolataként, hogy a címkézés ne függjön kísérleti mappától. **A terv 1–2. lépése kész** (2026-11-25, [`eval/labeling/RESULTS-SCORES.md`](eval/labeling/RESULTS-SCORES.md)): [`labeling.ipynb`](eval/labeling/labeling.ipynb) a Kaggle-on (GPU, kb. 40 perc), 31 könyv (train 22, validation 3, test 5), 3187 szegmens (a Moby Dicken egyezik a pluginnal), 250 gold szegmens; öt enkóder (pert, emolit, literary-bert base/large, sentiment-fiction-seq) pontozta mind az 1089 validation + test szegmenst. Kézi címkék nélkül: a valence-modellek erősen egyeznek (ρ 0,86–0,95); a Moby Dicken választott p10 valence-összesítés a könyvek között fordított sorrendet ad (az átlag hihető); az EmoLit „tension” érzelmi intenzitást mér, nem feszültséget (a Baskervilles az egyik legnyugodtabb); az arousal és a tension nagyrészt ugyanazt méri (könyveken belül ρ 0,62). A korábbi [`eval/calibration/`](eval/calibration/) teszt ebbe olvadt; a szkript csak referenciaként maradt, az adatai törölve.
+- [x] **Qwen3-4B a gold szegmenseken** (2026-12-05, [`eval/labeling/RESULTS-QWEN.md`](eval/labeling/RESULTS-QWEN.md)): [`qwen_score.py`](eval/labeling/qwen_score.py) a Kaggle T4-en (`labeling.ipynb` 3. rész, llama.cpp CUDA-val fordítva), **249/250 érvényes, 2,5 s / szegmens**. Kézi címkék nélkül: a tension könyvsorrendje hihető (Baskervilles, Phantom, Frankenstein a legfeszültebb) és a tetőpont felé nő, azaz az EmoLit hibáit nem követi el; a valence az enkóderekkel egyezik (ρ ≈ 0,65, az átlaggal); az arousal felfelé tolódik (nincs 1-es); A–T +0,60 (mint az enkódereknél); a tagek gyengék (mindig 3, suspense/melancholic/mysterious gyűjtőtag). **Döntés:** a zenei munkához a könyveket a Qwennel **előre** címkézzük (GPU), az app a cache-ből olvas; az első zenei leképezés csak a V/A/T-t használja. Elemzés: [`compare_qwen.ps1`](eval/labeling/compare_qwen.ps1).
 
 ## Félév scope (önlab)
 
 Négy lépés, végponttól végpontig működve:
 
 1. **Kontextus megszerzése:** olvasási pozíció és a hozzá tartozó szöveg (szegmens) a backendben.
-2. **Elemzés:** a szegmens szövegének elemzése **kész nyelvi modellel** (saját modell tanítása nincs a scope-ban).
+2. **Elemzés:** a szegmens szövegének elemzése **kész nyelvi modellel** (saját modell tanítása nincs a scope-ban; a 2026-11-25-i kitérő után ez a „Később” részbe került).
 3. **Strukturált kimenet:** fix sémájú, validált JSON (`MoodAnalysis`, lásd lent), SQLite-ban cache-elve.
 4. **Zenei rétegek vezérlése:** a strukturált kimenetből leképezés a stemek hangerejére, alap simítással.
 
@@ -197,7 +200,7 @@ CREATE TABLE book_profile (book_hash TEXT PRIMARY KEY, profile_json TEXT);
 
 ## Repó-szerkezet
 
-### Kezdeti (a `hosts/`, a `packages/adapter-foliate`, a plugin váza és az `epub.rs` kész; az `analysis/`, `store.rs`, `director.rs` még hiányzik)
+### Kezdeti (a `hosts/`, a `packages/adapter-foliate`, a plugin váza, az `epub.rs`, az `analysis/`, a `store.rs` és a `worker.rs` kész; a `director.rs` még hiányzik)
 
 ```
 music-book/
@@ -208,16 +211,21 @@ music-book/
 │       └── src/
 │           ├── lib.rs                 # init, setup, state  (tauri OK)
 │           ├── commands.rs            # vékony továbbhívás  (tauri OK)
-│           ├── models.rs              # Locator, LocationEvent, MoodVector
+│           ├── models.rs              # Locator, LocationEvent, Tag, MoodAnalysis, MoodVector
 │           ├── epub.rs                # EPUB → szakaszok, szegmensek, Locator → szegmens
-│           ├── analysis/mod.rs
-│           ├── store.rs
-│           └── director.rs
+│           ├── analysis/              # MoodAnalyzer trait; llama_cpp.rs, prompt.rs (4. prompt)
+│           ├── store.rs               # SQLite cache (segment_analysis)
+│           ├── worker.rs              # háttérszál: cache-ellenőrzés, elemzési sor
+│           └── director.rs            # (még nincs) simítás, tartózkodási idő
 ├── packages/
 │   └── adapter-foliate/               # foliate-view relocate → Locator  ✔ kész
 ├── eval/                              # modellválasztási jegyzőkönyvek (nem része a buildnek)
 │   ├── model-selection/RESULTS.md     # enkóder modellek, elvetve (a szkriptek törölve)
-│   └── qwen3-llamacpp/                # Qwen3-4B + llama.cpp: RESULTS.md, llm_probe.py, logs/
+│   ├── qwen3-llamacpp/                # Qwen3-4B + llama.cpp: RESULTS.md, llm_probe.py, logs/
+│   ├── literary-tone/                 # E1, E2, mondatszintű enkóderek
+│   ├── common/                        # közös segédkód a címkéző szkriptekhez
+│   ├── calibration/                   # PERT + EmoLit kalibráció, felváltotta a labeling/ (csak a szkript)
+│   └── labeling/                      # LABELING_GUIDE.md, RESULTS-SCORES/-QWEN.md, labeling.ipynb, books/segment/score/qwen_score/explore.py, compare_qwen.ps1, data/
 └── hosts/
     └── folioreader/                   # git submodule (f-anna/folioreader-study-project, main)  ✔ kész
 ```
@@ -317,8 +325,9 @@ Cél: lapozás → adapter → plugin command → a Rust terminálban megjelenik
 - [x] `worker.rs`: egy háttérszál (`soundtrack-analysis`). A `request(book, seg)` **azonnal** megnézi a cache-t: ha az aktuális szegmens benne van, rögtön kiírja (`via=cache`); a sorba csak a hiányzó szegmensek kerülnek (az aktuális és a következő), és ez lecseréli a korábbi sort (a legfrissebb pozíció nyer; az ugyanazon szegmensen belüli lapozást figyelmen kívül hagyja). A store egy `Mutex` mögött van, a szál csak az olvasás/írás idejére zárja, a modellhívás alatt nem. `clear()` a `close_book`-nál. Egy már futó elemzést nem szakít meg. (Az első változatban a cache-ellenőrzés is a sorban várt, így egy futó, perces modellelemzés alatt a cache-találatok késtek vagy el is vesztek.) Konzolra: `[soundtrack] analysis #N via=cache|model [X s] V= A= T= tags=[…] "indoklás"`.
 - [x] Bekötés: a `lib.rs` `setup` létrehozza a store-t, az elemzőt és a workert; a `report_location` és az `open_book` (függő locator) hívja a `worker.request`-et, a `close_book` a `worker.clear`-t. Új függőségek: `reqwest` 0.13 (`blocking`, `json`, TLS nélkül), `rusqlite` 0.39 (`bundled`), `serde_json`.
 - [ ] Kipróbálás az appban (`llama-server` fut). Eddig (2026-10-31, Moby Dick): model → SQLite → `via=cache` a könyv újranyitása után ✅; előre-elemzés (#275 → #276) ✅; szegmensen belüli lapozás nem indít új kérést ✅. A kérések memóriahiány miatt lelassultak (lásd „Ismert buktatók”: LLM és dev környezet együtt). Hátra van: a cache-javítás próbája, és a leállított szerver mellett az app működése.
-- [ ] Opcionális második implementáció összehasonlításhoz: NRC VAD lexikon, vagy a Qwen3-1.7B (gyorsabb, kisebb tartalék).
-- [ ] Kézzel címkézett ground truth néhány fejezetre, és egy egyszerű metrika (pl. korreláció a valence/arousal értékekkel).
+- [ ] **Előre címkézés → app cache:** a Kaggle-on készült címkék (`qwen_score.py`, szegmensenként) importja a `segment_analysis` táblába (a könyv hash-ével, a plugin `seg_index`-ével, `segmenter_version`, `model_id`, `prompt_version`), hogy az app a modell nélkül is szóljon. Előtte a teljes Moby Dick címkézése (`QWEN_RUN = ["evaltest"]`).
+- [x] Második implementáció összehasonlításhoz: a feladatspecifikus enkóderek (PERT + EmoLit), lásd [`eval/labeling/RESULTS-QWEN.md`](eval/labeling/RESULTS-QWEN.md). A Qwen3-1.7B kipróbálva, elvetve.
+- [ ] Kézzel címkézett ground truth: a gold set (250 szegmens) egy részén, vagy páros összehasonlításokkal; a terv a [`eval/labeling/LABELING_GUIDE.md`](eval/labeling/LABELING_GUIDE.md)-ben.
 
 ### 4. mérföldkő – Zenei rétegek vezérlése
 
@@ -336,6 +345,7 @@ Cél: lapozás → adapter → plugin command → a Rust terminálban megjelenik
 
 ### Később
 
+- [ ] Saját kis elemző modell (MiniLM / ModernBERT) tanítása, ha az app gépén futó elemző kell: a tanítóadat-terv az [`eval/labeling/LABELING_GUIDE.md`](eval/labeling/LABELING_GUIDE.md)-ben. Csak akkor érdemes, ha a címkék jók: az enkóderek tensionje erre nem alkalmas ([`RESULTS-SCORES.md`](eval/labeling/RESULTS-SCORES.md)).
 - [ ] Hiszterézis, állapotgép, háttér-worker prioritási sorral.
 - [ ] Hierarchikus kontextus: könyvprofil → fejezet-alapvonal → story state snapshotokkal → előretekintés.
 - [ ] Leitmotívumok (szereplőhöz/helyszínhez rendelt motívum-stem).
@@ -349,7 +359,7 @@ Cél: lapozás → adapter → plugin command → a Rust terminálban megjelenik
 ## Nyitott kérdések
 
 - Hol szól a zene: Rust (`kira`) vagy frontend (Web Audio)? Android WebView audio megbízhatósága?
-- ~~Melyik kész modell legyen?~~ **Eldőlt:** Qwen3-4B-Instruct-2507 + llama.cpp (lásd a 3. mérföldkövet). Nyitott maradt: hogyan induljon a `llama-server` az app mellett (Tauri sidecar?), és mi legyen Androidon (ott egy 4B-s modell valószínűleg túl nagy).
+- ~~Melyik kész modell legyen?~~ **Eldőlt:** Qwen3-4B-Instruct-2507 + llama.cpp (lásd a 3. mérföldkövet). Az appban a 4B túl lassú és túl nagy, ezért a félévben **előre címkézünk** (GPU), és az app a cache-ből olvas (2026-12-05). Nyitott maradt: hogyan jutnak az előre készült címkék az app cache-ébe (import a `segment_analysis` táblába a könyv hash-ével), hogyan induljon később a `llama-server` az app mellett (Tauri sidecar?), és mi legyen Androidon (ott egy 4B-s modell valószínűleg túl nagy).
 - Honnan lesznek a stemek, és milyen licenccel?
 
 ## Ismert buktatók
