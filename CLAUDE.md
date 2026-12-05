@@ -37,7 +37,7 @@ Egyetemi projekt. Egy e-book olvasóhoz készülő funkció, amely az olvasott s
 - [x] **2. mérföldkő kész** (fő repó PR #2, `open-book`; fork PR #6): `open_book`/`close_book`, `epub.rs`, Locator → szegmens, bekötve és az appban kipróbálva.
 - [x] **EPUB crate döntés** (2. mérföldkő eleje): `rbook` a konténerhez, `scraper` a szöveghez; a spine-indexelés egyezése a Foliate-tel kipróbálva.
 - [x] **Elemző modell döntés** (3. mérföldkő eleje): a feladatspecifikus enkóder modellek elvetve ([`eval/model-selection/RESULTS.md`](eval/model-selection/RESULTS.md)), helyettük Qwen3-4B-Instruct-2507 + llama.cpp, négy prompt-iteráció után ([`eval/qwen3-llamacpp/RESULTS.md`](eval/qwen3-llamacpp/RESULTS.md)).
-- [~] **A Qwen3-4B-es plugin-kód** (`analysis/`, `store.rs`, `worker.rs`) elkészült a `mood-analysis` ágon (még nincs mergelve): a modell a fejlesztői környezet mellett nem fér el a memóriában, és a laptop CPU-ján 1–3 perc szegmensenként. Ezért a cache-ből olvasva használjuk, az előre címkézett könyvekkel (lásd lent, „Qwen3-4B a gold szegmenseken”). A Qwen3-1.7B gyorsabb, de a minősége nem elég (a jegyzőkönyv is azon az ágon van).
+- [~] **Hangulatelemzés a pluginban** (`mood-analysis`, mergelve): `analysis/` (Qwen3-4B, llama.cpp), `store.rs` (SQLite cache), `worker.rs` (háttérszál); a `cargo check` tiszta, az appban részben kipróbálva (részletek a 3. mérföldkőnél). A modell a fejlesztői környezet mellett nem fér el a memóriában, és a laptop CPU-ján 1–3 perc szegmensenként, ezért a cache-ből olvasva használjuk, az előre címkézett könyvekkel (lásd lent, „Qwen3-4B a gold szegmenseken”). Hiányzik még: az előre készült címkék importja a cache-be. A Qwen3-1.7B gyorsabb, de a minősége nem elég ([`eval/qwen3-llamacpp/RESULTS.md`](eval/qwen3-llamacpp/RESULTS.md)).
 - [x] **Enkóder modellek újra megvizsgálva** (`literary-tone-eval`, mergelve a `labeling-dataset`-be; 2026-11-04–19): E1 hangvétel-osztályozó ([`eval/literary-tone/RESULTS-E1.md`](eval/literary-tone/RESULTS-E1.md), negatív), E2 zero-shot ([`RESULTS-E2.md`](eval/literary-tone/RESULTS-E2.md)), mondatszintű pontozás hat modellel ([`RESULTS-SENT.md`](eval/literary-tone/RESULTS-SENT.md)): a **PERT-EmoPair (V, A) + EmoLit (T, tagek)** páros használható LLM nélküli alapvonal (kb. 24 s / szegmens), leave-one-out kalibrációval (`calibrate_loo.py`).
 - [x] **Címkézett szegmens-adathalmaz** (`labeling-dataset`, 2026-11-25): eredetileg egy saját kis modell (MiniLM / ModernBERT) tanítóadatának készült; 2026-12-05 óta a **kiértékelés** alapja (Qwen vs. enkóderek, később kézi címkék), a saját modell tanítása a „Később” részbe került. A címkéket feladatspecifikus enkóderek (vagy kombinációjuk) adnák; a ChatGPT és a Claude **csak ellenőriz**, a kimenetük nem kerül tanítóadatba (felhasználási feltételek, lásd [`eval/labeling/LABELING_GUIDE.md`](eval/labeling/LABELING_GUIDE.md)). A közös segédkód (mondatokra bontás, PERT/EmoLit, összesítés, metrikák) az [`eval/common/`](eval/common/)-ban van, a `literary-tone` kísérlet másolataként, hogy a címkézés ne függjön kísérleti mappától. **A terv 1–2. lépése kész** (2026-11-25, [`eval/labeling/RESULTS-SCORES.md`](eval/labeling/RESULTS-SCORES.md)): [`labeling.ipynb`](eval/labeling/labeling.ipynb) a Kaggle-on (GPU, kb. 40 perc), 31 könyv (train 22, validation 3, test 5), 3187 szegmens (a Moby Dicken egyezik a pluginnal), 250 gold szegmens; öt enkóder (pert, emolit, literary-bert base/large, sentiment-fiction-seq) pontozta mind az 1089 validation + test szegmenst. Kézi címkék nélkül: a valence-modellek erősen egyeznek (ρ 0,86–0,95); a Moby Dicken választott p10 valence-összesítés a könyvek között fordított sorrendet ad (az átlag hihető); az EmoLit „tension” érzelmi intenzitást mér, nem feszültséget (a Baskervilles az egyik legnyugodtabb); az arousal és a tension nagyrészt ugyanazt méri (könyveken belül ρ 0,62). A korábbi [`eval/calibration/`](eval/calibration/) teszt ebbe olvadt; a szkript csak referenciaként maradt, az adatai törölve.
 - [x] **Qwen3-4B a gold szegmenseken** (2026-12-05, [`eval/labeling/RESULTS-QWEN.md`](eval/labeling/RESULTS-QWEN.md)): [`qwen_score.py`](eval/labeling/qwen_score.py) a Kaggle T4-en (`labeling.ipynb` 3. rész, llama.cpp CUDA-val fordítva), **249/250 érvényes, 2,5 s / szegmens**. Kézi címkék nélkül: a tension könyvsorrendje hihető (Baskervilles, Phantom, Frankenstein a legfeszültebb) és a tetőpont felé nő, azaz az EmoLit hibáit nem követi el; a valence az enkóderekkel egyezik (ρ ≈ 0,65, az átlaggal); az arousal felfelé tolódik (nincs 1-es); A–T +0,60 (mint az enkódereknél); a tagek gyengék (mindig 3, suspense/melancholic/mysterious gyűjtőtag). **Döntés:** a zenei munkához a könyveket a Qwennel **előre** címkézzük (GPU), az app a cache-ből olvas; az első zenei leképezés csak a V/A/T-t használja. Elemzés: [`compare_qwen.ps1`](eval/labeling/compare_qwen.ps1).
@@ -179,7 +179,7 @@ pub struct StoryState {
 ### A plugin API-ja (tervezett)
 
 - **Commandok:** `open_book(bytes)` (raw body; a plugin hash-el, és az app data mappába cache-eli az EPUB-ot, a `bookId` = hash), `report_location(location)`, `close_book()`, `set_settings(enabled, volume, intensity)`, `get_debug_state()`
-- **Eventek:** `soundtrack://mood-changed`, `soundtrack://mix-changed` (frontend audio esetén), `soundtrack://analysis-progress`
+- **Eventek** (még nincsenek; az elemzés eredménye egyelőre csak a konzolra megy): `soundtrack://mood-changed`, `soundtrack://mix-changed` (frontend audio esetén), `soundtrack://analysis-progress`
 
 ### Adatbázis (vázlat, saját SQLite fájl)
 
@@ -200,7 +200,7 @@ CREATE TABLE book_profile (book_hash TEXT PRIMARY KEY, profile_json TEXT);
 
 ## Repó-szerkezet
 
-### Kezdeti (a `hosts/`, a `packages/adapter-foliate`, a plugin váza és az `epub.rs` kész; az `analysis/`, `store.rs`, `director.rs` még hiányzik)
+### Kezdeti (a `hosts/`, a `packages/adapter-foliate`, a plugin váza, az `epub.rs`, az `analysis/`, a `store.rs` és a `worker.rs` kész; a `director.rs` még hiányzik)
 
 ```
 music-book/
@@ -211,11 +211,12 @@ music-book/
 │       └── src/
 │           ├── lib.rs                 # init, setup, state  (tauri OK)
 │           ├── commands.rs            # vékony továbbhívás  (tauri OK)
-│           ├── models.rs              # Locator, LocationEvent, MoodVector
+│           ├── models.rs              # Locator, LocationEvent, Tag, MoodAnalysis, MoodVector
 │           ├── epub.rs                # EPUB → szakaszok, szegmensek, Locator → szegmens
-│           ├── analysis/mod.rs
-│           ├── store.rs
-│           └── director.rs
+│           ├── analysis/              # MoodAnalyzer trait; llama_cpp.rs, prompt.rs (4. prompt)
+│           ├── store.rs               # SQLite cache (segment_analysis)
+│           ├── worker.rs              # háttérszál: cache-ellenőrzés, elemzési sor
+│           └── director.rs            # (még nincs) simítás, tartózkodási idő
 ├── packages/
 │   └── adapter-foliate/               # foliate-view relocate → Locator  ✔ kész
 ├── eval/                              # modellválasztási jegyzőkönyvek (nem része a buildnek)
@@ -314,13 +315,19 @@ Cél: lapozás → adapter → plugin command → a Rust terminálban megjelenik
       -c 2048 -t 4 --host 127.0.0.1 --port 8080 > ~/llama-server.log 2>&1 &
     ```
 - [x] `MoodAnalysis` séma (prototípus): lásd „Strukturált kimenet”. A tag-lista ideiglenes.
-- [ ] `models.rs`: a modell kimenetének típusa és a `MoodVector`, az 1–5 → skála leképezéssel.
-- [ ] `analysis/`: `MoodAnalyzer` trait + `LlamaCppAnalyzer` (`reqwest`, `/v1/chat/completions`, `temperature 0`, `seed 42`, `response_format: json_schema`, a 4. prompt). A szerver címe beállítható (alapértelmezés `http://127.0.0.1:8080`). Tiszta Rust, `tauri` nélkül.
-- [ ] Validálás (tartomány, tag-lista), 1–2 újrapróbálás, végül `confidence = 0`.
-- [ ] SQLite cache (`store.rs`): saját fájl az app data mappában, `rusqlite` (`bundled`); kulcs `(book_hash, seg_index, model_id, prompt_version)` → kimenet (JSON) + időbélyeg.
-- [ ] Bekötés a `report_location`-be: cache-ből, vagy háttér-worker elemzi (mindig a legfrissebb pozíció szegmense, utána a következő előre); a command soha nem vár a modellre. Konzolra: `[soundtrack] analysis #N V/A/T tags (cache|model, X s)`.
-- [ ] Opcionális második implementáció összehasonlításhoz: NRC VAD lexikon, vagy a Qwen3-1.7B (gyorsabb, kisebb tartalék).
-- [ ] Kézzel címkézett ground truth néhány fejezetre, és egy egyszerű metrika (pl. korreláció a valence/arousal értékekkel).
+- [x] `models.rs`: `Tag` enum (a 16 tag és definícióik, a lista egyetlen forrása), `MoodAnalysis` (a modell nyers válasza, `validate()`), `MoodVector` (`From<&MoodAnalysis>` a fenti képletekkel, `neutral()`).
+- [x] `analysis/` (tiszta Rust, **blokkoló**, mert a háttérszálon fut):
+  - `MoodAnalyzer` trait (`model_id()`, `analyze(text)`) és `AnalysisError` (`Unavailable` / `Http` / `Invalid`);
+  - `prompt.rs`: `PROMPT_VERSION = 4`, a 4. prompt szó szerint, a séma **struktúraként** (nem `serde_json::Value`, mert az ábécérendbe tenné a mezőket, és a `rationale`-nek elsőnek kell lennie);
+  - `llama_cpp.rs`: `reqwest::blocking`, `POST /v1/chat/completions`, `temperature 0`, `max_tokens 300`, 10 perc időkorlát. Környezeti változók: `SOUNDTRACK_LLM_URL` (alapértelmezés `http://127.0.0.1:8080`), `SOUNDTRACK_LLM_MODEL` (csak a cache-kulcsba kerül).
+- [x] Validálás és újrapróbálás: érvénytelen válasznál legfeljebb 2-szer, **más seeddel** (42, 43, 44), mert 0 hőmérsékleten ugyanaz a seed ugyanazt adná. Kapcsolódási hibánál és 503-nál („a modell töltődik”) nincs újrapróbálás.
+- [x] `store.rs`: `app_data_dir()/soundtrack/soundtrack.db`, `rusqlite` 0.39 (`bundled`), tábla `segment_analysis`, kulcs `(book_hash, seg_index, segmenter_version, model_id, prompt_version)`; mellette a szegmens helye (szakasz, bájt-offsetek), az elemzés ideje és az időbélyeg. Hibás eredmény nem kerül a cache-be. Ha a fájl nem nyitható meg, memóriabeli adatbázissal megy tovább.
+- [x] `worker.rs`: egy háttérszál (`soundtrack-analysis`). A `request(book, seg)` **azonnal** megnézi a cache-t: ha az aktuális szegmens benne van, rögtön kiírja (`via=cache`); a sorba csak a hiányzó szegmensek kerülnek (az aktuális és a következő), és ez lecseréli a korábbi sort (a legfrissebb pozíció nyer; az ugyanazon szegmensen belüli lapozást figyelmen kívül hagyja). A store egy `Mutex` mögött van, a szál csak az olvasás/írás idejére zárja, a modellhívás alatt nem. `clear()` a `close_book`-nál. Egy már futó elemzést nem szakít meg. (Az első változatban a cache-ellenőrzés is a sorban várt, így egy futó, perces modellelemzés alatt a cache-találatok késtek vagy el is vesztek.) Konzolra: `[soundtrack] analysis #N via=cache|model [X s] V= A= T= tags=[…] "indoklás"`.
+- [x] Bekötés: a `lib.rs` `setup` létrehozza a store-t, az elemzőt és a workert; a `report_location` és az `open_book` (függő locator) hívja a `worker.request`-et, a `close_book` a `worker.clear`-t. Új függőségek: `reqwest` 0.13 (`blocking`, `json`, TLS nélkül), `rusqlite` 0.39 (`bundled`), `serde_json`.
+- [ ] Kipróbálás az appban (`llama-server` fut). Eddig (2026-10-31, Moby Dick): model → SQLite → `via=cache` a könyv újranyitása után ✅; előre-elemzés (#275 → #276) ✅; szegmensen belüli lapozás nem indít új kérést ✅. A kérések memóriahiány miatt lelassultak (lásd „Ismert buktatók”: LLM és dev környezet együtt). Hátra van: a cache-javítás próbája, és a leállított szerver mellett az app működése.
+- [ ] **Előre címkézés → app cache:** a Kaggle-on készült címkék (`qwen_score.py`, szegmensenként) importja a `segment_analysis` táblába (a könyv hash-ével, a plugin `seg_index`-ével, `segmenter_version`, `model_id`, `prompt_version`), hogy az app a modell nélkül is szóljon. Előtte a teljes Moby Dick címkézése (`QWEN_RUN = ["evaltest"]`).
+- [x] Második implementáció összehasonlításhoz: a feladatspecifikus enkóderek (PERT + EmoLit), lásd [`eval/labeling/RESULTS-QWEN.md`](eval/labeling/RESULTS-QWEN.md). A Qwen3-1.7B kipróbálva, elvetve.
+- [ ] Kézzel címkézett ground truth: a gold set (250 szegmens) egy részén, vagy páros összehasonlításokkal; a terv a [`eval/labeling/LABELING_GUIDE.md`](eval/labeling/LABELING_GUIDE.md)-ben.
 
 ### 4. mérföldkő – Zenei rétegek vezérlése
 
@@ -361,6 +368,7 @@ Cél: lapozás → adapter → plugin command → a Rust terminálban megjelenik
 - **Kevés memória (WSL):** a párhuzamos Tauri build OOM-mel elhal (exit 137). Megoldás: `cargo build -j 2`, vagy tartósan `CARGO_BUILD_JOBS=2` / `[build] jobs = 2` a `~/.cargo/config.toml`-ban (a `tauri dev` is ezt használja).
 - **`.wslconfig` (`C:\Users\Anna\.wslconfig`):** a WSL memóriája 3,7 GB-ról 5 GB-ra emelve az LLM miatt (`[wsl2] memory=5GB`, `[experimental] autoMemoryReclaim=gradual`). A gép 7,7 GB-jából így a Windowsnak kb. 2,7 GB marad, mérés közben érdemes a böngészőt bezárni. Életbe lépés: PowerShellben `wsl --shutdown` (minden WSL-folyamat leáll). Visszaállítás: a fájl törlése és újabb `wsl --shutdown`.
 - **A `/tmp` tmpfs (memóriában van):** a `wsl --shutdown` vagy újraindítás kiüríti, és a RAM-ot foglalja. Nagy fájl (virtuális környezet, modell) és megőrzendő szkript ne kerüljön oda.
+- **Memória: LLM + teljes dev környezet:** a `tauri dev` (WebKit, Vite) és a VS Code WSL-szervere mellett a `llama-server` (kb. 2,7 GB) az 5 GB-os WSL-ben **nem fér el**: a swap megtelt (2,0/2,0 GB), a modell súlyainak egy része is kikerült, a válaszírás 6,4 → 0,66 token/s-re esett, két kérés a 10 perces időkorlátba futott. Megoldási lehetőségek: tesztelés közben a VS Code bezárása, több memória a WSL-nek (`memory=6GB`), a 4B Q3_K_M változata (2,1 GB, nem mértük), vagy a `llama-server` futtatása a Windows oldalon. A **Qwen3-1.7B kipróbálva** (21–27 s/szegmens, 3–4-szer gyorsabb), de a minősége nem elég: összenyomott skálák, a katasztrófa valence-e pozitív, a „melancholic” szinte mindenhol (lásd [`eval/qwen3-llamacpp/RESULTS.md`](eval/qwen3-llamacpp/RESULTS.md), „Összevetés: Qwen3-1.7B”).
 - **`llama-server`:**
   - Ha a VS Code termináljában fut, a terminállal (vagy a munkamenettel) együtt leáll; két mérés is így szakadt félbe. Háttérben indítsd: `nohup … > ~/llama-server.log 2>&1 &`, leállítás: `pkill llama-server`.
   - Az első betöltés kb. 4,5 perc lehet (szűk memória), az első kérés egy (újra)indítás után 2–4 perc. A kontextus `-c 2048` (a `4096` kb. 300 MB-tal többet foglal, és a kb. 1,5k tokenes kéréshez nem kell).
@@ -383,4 +391,7 @@ Cél: lapozás → adapter → plugin command → a Rust terminálban megjelenik
 - **A fejléc nyilai (← →) nem lapoznak:** a „Show sidebar” melletti gombok a navigációs előzmények (Vissza/Előre, `HeaderBar.tsx`). Könyvnyitáskor és sima lapozás után szürkék (a lapozás `replaceState`), csak ugrás (TOC, link, csúszka, könyvjelző) után lesz aktív a ←. Ez várt viselkedés, nem hiba.
 - **Üres `text.highlight`:** a fejezetek elején (pl. `progression=0.000`) a látható range üres lehet (`text=""`). Ilyenkor a Locator → szegmens leképezés a `progression`-alapú tartalékot használja.
 - **Spine-indexelés (`rbook` ↔ Foliate):** a Foliate a `linear="no"` spine elemeket is beszámozza (csak a manifestből hiányzókat hagyja ki), az `rbook` `spine()`-ja szintén. Az `rbook` `reader()`-ét **nem szabad** `LinearBehavior::LinearOnly`-val használni, mert az kihagyja ezeket, és minden `sectionIndex` elcsúszik. A href-ek közti egyetlen eltérés: az `rbook` `/`-rel kezdi (`/OEBPS/x.xhtml`), a Foliate `id`-ja nem (`OEBPS/x.xhtml`); mindkettő dekódolt.
+- **Elemzés-cache verziói:** a `segment_analysis` kulcsában benne van az `epub::SEGMENTER_VERSION` és az `analysis::prompt::PROMPT_VERSION`. Ha a szegmentálás vagy a prompt/séma változik, **emelni kell** a megfelelő konstanst, különben a régi eredmények más szöveghez vagy más prompthoz tartoznának.
+- **SQLite-verzió a hosttal közös:** a FolioReader `sqlx` 0.9-e `libsqlite3-sys` `<0.38`-at kér, és egy binárisban csak egy `libsqlite3-sys` lehet (`links = "sqlite3"`). Ezért a plugin `rusqlite` 0.39-et használ (→ `libsqlite3-sys` 0.37), a 0.41 (→ 0.39) a `tauri dev`-nél verzióütközéssel elbukott. A plugin önálló `cargo check`-je ezt **nem** mutatja ki; függőség-módosítás után a hostban is ellenőrizni kell: `cd hosts/folioreader/src-tauri && cargo tree -i libsqlite3-sys -e normal`.
+- **`reqwest::blocking`:** saját futtatókörnyezetet indít, ezért tokio-taskból (pl. async commandból) nem szabad hívni; csak a worker saját szálán fut.
 - **A könyvforrás File/Blob:** a FolioReader `bookSource`-a nem mindig fájlútvonal (Androidon főleg nem), ezért az `open_book` bájtokat kap, nem útvonalat.
