@@ -103,6 +103,23 @@ Foliate relocate → adapter-foliate → report_location → epub.rs (Locator �
 - **Buktató:** a `bookId` a fájltartalom hash-e, ezért **ugyanazt az EPUB fájlt** kell importálni,
   amit az appban megnyitunk.
 - **Kész, ha:** `llama-server` nélkül, lapozáskor a konzolon `analysis #N via=cache …` jelenik meg.
+- **Eredmény (2026-12-06): kész ✅.**
+  - **Címkézés:** a Kaggle T4-en (`labeling.ipynb`, `QWEN_SEGMENTS = "demo_segments.jsonl"`) 220/221
+    érvényes, 2,4 s/szegmens, 9 perc. Kimenet: `data/scores/qwen3-4b-demo.csv`.
+  - **Hiányzó címke:** a `baskervilles-0059` (11. fejezet, Laura Lyons vallomása) mindhárom seeddel
+    hibás maradt; a zene ott az előző hangulaton marad. Később pótolható egy helyi futtatással (a
+    gép RTX 5060-ján).
+  - **Import:** Baskervilles 79, Anne 141 szegmens. A plugin szegmentálása mindkét könyvön egyezik a
+    Python-változattal (92 = 92, 149 = 149 szegmens, minden címkézett szegmens szakasza és szószáma).
+  - **Könyvátlagok (V / A / T):** Baskervilles 2,78 / 3,61 / 3,85; Anne 3,59 / 3,03 / 2,15. Erős a
+    kontraszt.
+  - **Appban (Windows, `llama-server` nélkül):** minden szöveges locator `via=Exact`, href-eltérés
+    nincs, a címkék `via=cache` jönnek. A címke nélküli szegmenseknél (Gutenberg-fejléc,
+    tartalomjegyzék) `model server unavailable`, ez várt.
+  - **Megfigyelés:** egyes címkék túl feszültek (pl. Anne 1. fejezet: T4 *suspense* egy enyhe
+    kíváncsiságra; 12. fejezet: T4 *fear*). Ez a Qwen ismert hajlama (intenzitás → feszültség, lásd
+    `RESULTS-QWEN.md`). A leképezés küszöbeit ezért a tényleges eloszlásból érdemes venni
+    (percentilisek), nem fix értékekből.
 
 ### 2. lépés – Hangulat-event a pluginból (1 nap)
 
