@@ -20,8 +20,7 @@ Gutenberg EPUBs ──▶ segments (epub.rs rules)
                                                                          full labelling run ──▶ training set
 ```
 
-Earlier measurements this builds on (16 Moby Dick passages, provisional labels; on the
-`literary-tone-eval` branch until it is merged):
+Earlier measurements this builds on (16 Moby Dick passages, provisional labels):
 [`../literary-tone/RESULTS-E1.md`](../literary-tone/RESULTS-E1.md) (literary tone classifier),
 [`../literary-tone/RESULTS-SENT.md`](../literary-tone/RESULTS-SENT.md) (six sentence-level models).
 

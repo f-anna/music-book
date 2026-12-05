@@ -6,7 +6,7 @@
 
 1. Működik-e a címkéző folyamat végponttól végpontig (letöltés, szegmentálás a plugin szabályaival, pontozás), és reprodukálja-e a korábbi méréseket?
 2. Kézi címkék nélkül mit lehet megállapítani a modellekről: egyeznek-e egymással, hihetőek-e a könyvek profiljai, mérnek-e a dimenziók különböző dolgokat?
-3. Mennyire térnek el az eredmények a korábbi, 16 Moby Dick-részletes méréstől ([`RESULTS-SENT.md`](../literary-tone/RESULTS-SENT.md), a `literary-tone-eval` ágon)?
+3. Mennyire térnek el az eredmények a korábbi, 16 Moby Dick-részletes méréstől ([`RESULTS-SENT.md`](../literary-tone/RESULTS-SENT.md))?
 
 ## Adatok
 
