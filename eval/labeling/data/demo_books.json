@@ -1,0 +1,18 @@
+[
+  {
+    "key": "baskervilles",
+    "file": "Hound_of_the_Baskervilles.epub",
+    "sha256": "8821936931247cffd18c8fff5c6e1a15865fa309cda81903814006f7d2df452f",
+    "segments": 92,
+    "plugin_words": 62309,
+    "eligible": 80
+  },
+  {
+    "key": "greengables",
+    "file": "Anne_of_Green_Gables.epub",
+    "sha256": "8156c4733c5983e6efc12f40fbfa4c8a8b1e632e64f6938579c12434ba40679f",
+    "segments": 149,
+    "plugin_words": 105549,
+    "eligible": 141
+  }
+]

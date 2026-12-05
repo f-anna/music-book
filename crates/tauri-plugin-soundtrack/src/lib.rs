@@ -8,6 +8,9 @@ use tauri::{
 mod analysis;
 mod commands;
 mod epub;
+/// For `examples/import_labels.rs` only (pre-labelled books → the analysis cache); not part of the plugin API.
+#[doc(hidden)]
+pub mod import;
 mod models;
 mod store;
 mod worker;
