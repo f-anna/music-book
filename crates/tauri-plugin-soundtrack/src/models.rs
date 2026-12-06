@@ -158,6 +158,28 @@ impl MoodVector {
     }
 }
 
+/// Where an analysis came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum MoodSource {
+    Cache,
+    Model,
+}
+
+/// The mood of the segment being read, sent to the frontend (`soundtrack://mood-changed`).
+/// Sent only when there is an analysis: for a segment without one, nothing is sent and the
+/// music keeps the previous mood (docs/zene-terv.md, question 1).
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoodUpdate {
+    pub book_id: String,
+    pub segment: usize,
+    pub mood: MoodVector,
+    /// The model's reason, for the debug view.
+    pub rationale: String,
+    pub source: MoodSource,
+}
+
 impl From<&MoodAnalysis> for MoodVector {
     fn from(a: &MoodAnalysis) -> Self {
         MoodVector {

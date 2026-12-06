@@ -135,6 +135,16 @@ Foliate relocate → adapter-foliate → report_location → epub.rs (Locator �
   - `guest-js/index.ts`: `onMoodChanged(cb)` (`listen` a `@tauri-apps/api/event`-ből) és a
     `MoodUpdate` típus.
 - **Kész, ha:** a WebView konzolján (DEV `console.debug`) lapozáskor megjelenik a hangulat.
+- **Eredmény (2026-12-06): kész ✅.** Megvalósítás: a worker `MoodSink` visszahívást kap, a
+  `lib.rs` ebből `soundtrack://mood-changed` eventet küld (`MOOD_CHANGED`), a JS API-ban
+  `onMoodChanged(cb)`. A fork `src/soundtrack.ts` DEV módban kiírja:
+  `[soundtrack] mood #N via=cache V=… A=… T=… tags=[…]`. Címke nélküli szegmensnél nincs event
+  (a zene az előző hangulaton marad, 1. kérdés).
+  - **Próba (Anne, Windows):** minden `via=cache` elemzéshez megjött a frontend event, helyes
+    átváltással (pl. V2 A3 T3 → −0,50 / 0,50 / 0,50). Szegmensen belüli lapozás nem küld eventet,
+    a TOC-ugrás azonnal küld.
+  - **Megfigyelés:** könyvnyitáskor két hangulat jöhet egy másodpercen belül (a kezdő pozíció,
+    majd az ugrás a mentett helyre). Ezt a motor rámpái elnyelik; később a rendező szűrheti.
 
 ### 3. lépés – `packages/music-engine` (3–4 nap, ennek a fele hangolás)
 
