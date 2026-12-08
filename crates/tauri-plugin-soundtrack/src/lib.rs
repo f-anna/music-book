@@ -1,13 +1,16 @@
 use std::sync::{Arc, Mutex};
 
 use tauri::{
-    Manager, Runtime,
+    Emitter, Manager, Runtime,
     plugin::{Builder, TauriPlugin},
 };
 
 mod analysis;
 mod commands;
 mod epub;
+/// For `examples/import_labels.rs` only (pre-labelled books → the analysis cache); not part of the plugin API.
+#[doc(hidden)]
+pub mod import;
 mod models;
 mod store;
 mod worker;
@@ -17,6 +20,9 @@ pub use models::*;
 use analysis::LlamaCppAnalyzer;
 use store::Store;
 use worker::Worker;
+
+/// Event with the mood of the segment being read (payload: `MoodUpdate`; `onMoodChanged` in guest-js).
+pub const MOOD_CHANGED: &str = "soundtrack://mood-changed";
 
 /// The state shared by the commands.
 #[derive(Default)]
@@ -51,7 +57,13 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
                 }
             };
             let analyzer = LlamaCppAnalyzer::from_env()?;
-            app.manage(Worker::spawn(store, Box::new(analyzer)));
+            let handle = app.clone();
+            let on_mood = Arc::new(move |update: MoodUpdate| {
+                if let Err(e) = handle.emit(MOOD_CHANGED, update) {
+                    eprintln!("[soundtrack] cannot send {MOOD_CHANGED}: {e}");
+                }
+            });
+            app.manage(Worker::spawn(store, Box::new(analyzer), on_mood));
             Ok(())
         })
         .build()
