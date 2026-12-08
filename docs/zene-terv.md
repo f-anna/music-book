@@ -180,6 +180,9 @@ Foliate relocate → adapter-foliate → report_location → epub.rs (Locator �
 - **Kész, ha:** a csúszkákkal a négy sarok (nyugodt-pozitív, nyugodt-sötét, feszült-lassú,
   akció) jól megkülönböztethető, és a váltások nem ugranak.
 
+- **Állapot (2026-12-06):** a csomag és a dev oldal kész, a hangzás hangolása folyamatban. A
+  hangolási döntések, az indoklásuk és a kért változtatások: [`zene-hangolas.md`](zene-hangolas.md).
+
 ### 4. lépés – Bekötés a forkba (1 nap)
 
 - **Teendő** (a „Fork-diff minimális maradjon” szabály szerint ez „a UI felcsatolása”):
@@ -250,21 +253,24 @@ Foliate relocate → adapter-foliate → report_location → epub.rs (Locator �
 
 ## 7. Eldöntendő kérdések
 
-1. **Ha egy szegmensnek nincs címkéje** (nincs a cache-ben, a modell nem fut): a zene maradjon az
-   utolsó hangulaton (javasolt), álljon semlegesre, vagy halkuljon el? A `confidence = 0`
-   (érvénytelen válasz) ugyanígy kezelendő.
-2. **Ugrásnál** (`isJump`, pl. TOC) gyorsabb átmenet legyen-e (pl. 3 s a 8–10 helyett)? Ehhez az
-   eventbe vagy a motorba el kell juttatni az `isJump`-ot.
-3. **A tagek** az első változatban kimaradnak-e (javasolt), vagy legalább egy-két tag (pl.
-   *ominous*, *tender*) már hasson?
-4. **A pulzus/ütőhangszer** már az első változatban legyen-e, vagy előbb tiszta ambient?
-5. **Hol legyen a vezérlő** a UI-ban (fejléc, beállítások), és alapból be- vagy kikapcsolt állapotban
-   induljon?
-6. **Az import eszköz formája:** Rust bin a plugin crate-ben (javasolt, mert az offsetekhez és a
-   hash-hez az `epub.rs` kell), vagy egy rejtett plugin-command, amely az appból tölt be egy CSV-t?
-7. **A simítás helye hosszabb távon:** a motorban marad (egyszerű), vagy a Rust rendezőbe kerül
-   (olvasófüggetlen, tesztelhető, a dolgozatban külön komponens)?
-8. **Android:** a Tone.js az Android WebView-ban is szól-e megbízhatóan, háttérbe tett appnál mi
-   történik? (A félévben nem cél, de a 0. lépés mintájára egyszer érdemes kipróbálni.)
+*Eldőlt 2026-12-08, az 1. változatra.*
+
+1. ~~Ha egy szegmensnek nincs címkéje?~~ **Eldőlt:** a zene az utolsó hangulaton marad (a
+   `confidence = 0` ugyanígy). Ugrás után ez félrevezető lehet; a demókönyvek teljesen címkézettek.
+2. ~~Ugrásnál gyorsabb átmenet?~~ **Eldőlt:** nem, ugyanaz a 8 s-os rámpa; az `isJump` nem jut el a
+   motorig. Később a rendező feladata lehet.
+3. ~~A tagek az első változatban?~~ **Eldőlt:** kimaradnak, csak a V/A/T vezérel; a tagek a debug
+   nézetben látszanak (tagek → hangszerelés: 6. fejezet, 2. pont).
+4. ~~A pulzus az első változatban?~~ **Eldőlt:** marad (már hangolva), A4-től vagy T4-től szól. A címkék
+   eloszlásához igazítás továbbfejlesztési lehetőség ([`zene-hangolas.md`](zene-hangolas.md), 5. fejezet, 1. pont).
+5. ~~Hol legyen a vezérlő, és be- vagy kikapcsolva induljon?~~ **Eldőlt:** a fejlécben
+   (`HeaderBar.tsx`) egy lejátszás/szünet ikon, a hangerő egy kis popoverben; könyvnyitáskor
+   **kikapcsolva**, a lejátszás gombra indul (ez a WebView autoplay-szabályának is megfelel).
+6. ~~Az import eszköz formája?~~ **Eldőlt** (1. lépés, megvalósítva): Rust example a plugin crate-ben
+   (`examples/import_labels.rs` + `src/import.rs`).
+7. ~~A simítás helye hosszabb távon?~~ **Eldőlt:** a félévben a motorban marad (`rampTo` +
+   hiszterézis); később a Rust `director.rs` veszi át a tartózkodási időt, a gyors lapozás
+   felismerését és az előretekintést, a motorban csak a hangrámpák maradnak.
+8. ~~Android?~~ **Eldőlt:** a félévben nincs a scope-ban, nem próbáljuk ki (a „Később” részbe tartozik).
 9. ~~Hány könyv legyen bemutatásra kész?~~ **Eldőlt (2026-12-05):** a Baskervilles és az Anne of
    Green Gables (5. lépés). A Moby Dick a fejlesztői tesztkönyv marad, de nem demókönyv.
