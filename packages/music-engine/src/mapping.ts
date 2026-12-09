@@ -57,7 +57,12 @@ const HYSTERESIS = 0.05;
  */
 const fromLevel = (label: 2 | 3 | 4 | 5) => (label - 1.5) / 4;
 
-export const NEUTRAL_MOOD: Mood = { valence: 0, arousal: 0.3, tension: 0.2 };
+/**
+ * Before the first label, e.g. on the title page (no segment) or after a book change. On the label
+ * grid (V3, A2, T1): a quiet pad and arpeggio, no drone, rumble or pulse. (The old 0.3 / 0.2 was
+ * past the T2 threshold, so the drone and the rumble made the title page sound tense.)
+ */
+export const NEUTRAL_MOOD: Mood = { valence: 0, arousal: 0.25, tension: 0 };
 
 export function clampMood(m: Mood): Mood {
   const clamp = (x: number, lo: number, hi: number) => (Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : (lo + hi) / 2);
