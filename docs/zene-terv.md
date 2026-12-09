@@ -192,6 +192,12 @@ Foliate relocate → adapter-foliate → report_location → epub.rs (Locator �
   - Egy lejátszás/szünet gomb és hangerő az olvasó fejlécében. A gomb kötelező: a WebView csak
     felhasználói kattintás után indíthat hangot.
 - **Kész, ha:** könyvnyitás → lejátszás gomb → lapozásra/ugrásra a zene követi a hangulatot.
+- **Állapot (2026-12-09): kész** (fork: `connect-music-engine`). A `src/soundtrack.ts` hozza létre a
+  motort (`onMoodChanged` → `setMood`, csak a nyitott könyv hangulata; könyvzáráskor szünet és
+  semleges hangulat), a `SoundtrackControl.tsx` a fejlécben: lejátszás/szünet és hangerő-popover
+  (a hangerőt megjegyzi, a lejátszást nem). Kattintás után a vezérlő elengedi a fókuszt, hogy a
+  nyilak továbbra is lapozzanak. Kipróbálva (Windows, Baskervilles, Anne): lapozásra és ugrásra a
+  zene követi a hangulatot, könyvzáráskor elhallgat.
 
 ### 5. lépés – Debug nézet és demó (1 nap)
 

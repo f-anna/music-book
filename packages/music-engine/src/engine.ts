@@ -9,7 +9,10 @@ import { type Mood, type MusicParams, NEUTRAL_MOOD, SILENT, clampMood, mapMood }
 import { TONIC, chordNotes, progression } from './theory';
 
 export interface MusicEngine {
-  /** Starts (or resumes) the music with a fade-in. Call it from a user gesture (autoplay rules). */
+  /**
+   * Starts (or resumes) the music with a fade-in. Call it from a user gesture (autoplay rules).
+   * Right after a stop() it waits for the fade-out to end; a stop() in the meantime cancels it.
+   */
   start(): Promise<void>;
   /** Fades out and pauses. */
   stop(): void;
@@ -65,6 +68,13 @@ export function createMusicEngine(options: EngineOptions = {}): MusicEngine {
   let volumeDb = MASTER_DB;
   let running = false;
   let graph: Graph | null = null;
+  /**
+   * Bumped by every start() and stop(): a start() that waited (for the audio context, the reverb or
+   * a fade-out) gives up if the user pressed stop or start again in the meantime.
+   */
+  let request = 0;
+  /** When the fade-out of the last stop() ends (Tone time); a start() before that waits for it. */
+  let stoppedAt = 0;
   let chord = 0;
   let notes: number[] = [];
 
@@ -137,12 +147,17 @@ export function createMusicEngine(options: EngineOptions = {}): MusicEngine {
 
   return {
     async start() {
+      const mine = ++request;
       await Tone.start();
       if (!graph) {
         graph = buildGraph(target, { onBar, onArp, onPulse, onOstinato });
         await graph.reverb.ready;
       }
-      if (running) return;
+      // A stop() schedules the transport, drone and noise to stop at the end of its fade-out; a
+      // restart before that would be cut off by them, so it waits until they have stopped.
+      const wait = stoppedAt - Tone.now();
+      if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait * 1000 + 50));
+      if (mine !== request || running || !graph) return;
       running = true;
       applyContinuous(0.05);
       graph.master.volume.cancelScheduledValues(Tone.now());
@@ -154,9 +169,11 @@ export function createMusicEngine(options: EngineOptions = {}): MusicEngine {
     },
 
     stop() {
+      ++request;
       if (!graph || !running) return;
       running = false;
       graph.master.volume.rampTo(SILENT, FADE_OUT);
+      stoppedAt = Tone.now() + FADE_OUT + 0.1;
       const end = `+${FADE_OUT + 0.1}`;
       graph.drone.triggerRelease(end);
       graph.noise.stop(end);
@@ -187,6 +204,7 @@ export function createMusicEngine(options: EngineOptions = {}): MusicEngine {
     },
 
     dispose() {
+      ++request;
       if (!graph) return;
       Tone.getTransport().stop();
       Tone.getTransport().cancel();
