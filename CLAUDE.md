@@ -312,7 +312,7 @@ Cél: lapozás → adapter → plugin command → a Rust terminálban megjelenik
   - Telepítés (a repón kívül): llama.cpp forrásból `~/tools/llama.cpp` (`cmake -B build -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF`, `cmake --build build -j 2 --target llama-server llama-cli`), modell `~/models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf` (`unsloth/Qwen3-4B-Instruct-2507-GGUF`, 2,5 GB). Indítás:
     ```bash
     nohup ~/tools/llama.cpp/build/bin/llama-server -m ~/models/Qwen3-4B-Instruct-2507-Q4_K_M.gguf \
-      -c 2048 -t 4 --host 127.0.0.1 --port 8080 > ~/llama-server.log 2>&1 &
+      -c 4096 -t 4 --host 127.0.0.1 --port 8080 > ~/llama-server.log 2>&1 &
     ```
 - [x] `MoodAnalysis` séma (prototípus): lásd „Strukturált kimenet”. A tag-lista ideiglenes.
 - [x] `models.rs`: `Tag` enum (a 16 tag és definícióik, a lista egyetlen forrása), `MoodAnalysis` (a modell nyers válasza, `validate()`), `MoodVector` (`From<&MoodAnalysis>` a fenti képletekkel, `neutral()`).
@@ -371,7 +371,7 @@ Cél: lapozás → adapter → plugin command → a Rust terminálban megjelenik
 - **Memória: LLM + teljes dev környezet:** a `tauri dev` (WebKit, Vite) és a VS Code WSL-szervere mellett a `llama-server` (kb. 2,7 GB) az 5 GB-os WSL-ben **nem fér el**: a swap megtelt (2,0/2,0 GB), a modell súlyainak egy része is kikerült, a válaszírás 6,4 → 0,66 token/s-re esett, két kérés a 10 perces időkorlátba futott. Megoldási lehetőségek: tesztelés közben a VS Code bezárása, több memória a WSL-nek (`memory=6GB`), a 4B Q3_K_M változata (2,1 GB, nem mértük), vagy a `llama-server` futtatása a Windows oldalon. A **Qwen3-1.7B kipróbálva** (21–27 s/szegmens, 3–4-szer gyorsabb), de a minősége nem elég: összenyomott skálák, a katasztrófa valence-e pozitív, a „melancholic” szinte mindenhol (lásd [`eval/qwen3-llamacpp/RESULTS.md`](eval/qwen3-llamacpp/RESULTS.md), „Összevetés: Qwen3-1.7B”).
 - **`llama-server`:**
   - Ha a VS Code termináljában fut, a terminállal (vagy a munkamenettel) együtt leáll; két mérés is így szakadt félbe. Háttérben indítsd: `nohup … > ~/llama-server.log 2>&1 &`, leállítás: `pkill llama-server`.
-  - Az első betöltés kb. 4,5 perc lehet (szűk memória), az első kérés egy (újra)indítás után 2–4 perc. A kontextus `-c 2048` (a `4096` kb. 300 MB-tal többet foglal, és a kb. 1,5k tokenes kéréshez nem kell).
+  - Az első betöltés kb. 4,5 perc lehet (szűk memória), az első kérés egy (újra)indítás után 2–4 perc. A kontextus legyen **`-c 4096`**: a `-c 2048`-ba a kb. 1100 szónál hosszabb szegmensek nem férnek bele (HTTP 400, `exceed_context_size_error`, a plugin nem próbálja újra; a 3187 szegmensből 4, a leghosszabb 2480 szó), a `4096` mindegyiket lefedi (2026-12-13). A `4096` kb. 300 MB-tal többet foglal.
   - A JSON-séma `enum`-jait kikényszeríti, a számok `minimum`/`maximum` határait **nem**: a backendnek validálnia kell.
   - A llama.cpp legfrissebb kiadásához (v0.8.0) nem volt Linuxos bináris, ezért forrásból fordítjuk (`cmake` és `build-essential` kell hozzá).
 - **Capabilities:** ha a `soundtrack:default` hiányzik, a hívás „not allowed” hibát ad.

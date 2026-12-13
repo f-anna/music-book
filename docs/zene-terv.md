@@ -267,8 +267,9 @@ Foliate relocate → adapter-foliate → report_location → epub.rs (Locator �
    motorig. Később a rendező feladata lehet.
 3. ~~A tagek az első változatban?~~ **Eldőlt:** kimaradnak, csak a V/A/T vezérel; a tagek a debug
    nézetben látszanak (tagek → hangszerelés: 6. fejezet, 2. pont).
-4. ~~A pulzus az első változatban?~~ **Eldőlt:** marad (már hangolva), A4-től vagy T4-től szól. A címkék
-   eloszlásához igazítás továbbfejlesztési lehetőség ([`zene-hangolas.md`](zene-hangolas.md), 5. fejezet, 1. pont).
+4. ~~A pulzus az első változatban?~~ **Eldőlt:** marad (már hangolva). 2026-12-13 óta a rétegek küszöbei
+   a címkék eloszlásához igazodnak; a pulzus (A + T) / 2 ≥ 4-től szól ([`zene-hangolas.md`](zene-hangolas.md),
+   4. fejezet, 16. pont).
 5. ~~Hol legyen a vezérlő, és be- vagy kikapcsolva induljon?~~ **Eldőlt:** a fejlécben
    (`HeaderBar.tsx`) egy lejátszás/szünet ikon, a hangerő egy kis popoverben; könyvnyitáskor
    **kikapcsolva**, a lejátszás gombra indul (ez a WebView autoplay-szabályának is megfelel).

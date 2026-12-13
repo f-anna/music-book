@@ -14,6 +14,7 @@ const PRESETS: Record<string, Mood> = {
   'calm, bright': fromLabels(4, 1, 1),
   'calm, dark': fromLabels(2, 2, 2),
   'tense, slow': fromLabels(2, 2, 4),
+  'climax, slow': fromLabels(2, 2, 5),
   'action': fromLabels(1, 5, 5),
   'Anne (mean)': { valence: 0.3, arousal: 0.51, tension: 0.29 },
   'Baskervilles (mean)': { valence: -0.11, arousal: 0.65, tension: 0.71 },
